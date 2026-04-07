@@ -20,58 +20,61 @@
     --green-dark: #1a9c54;
     --blue-dark: #2176ad;
     --yellow-dark: #c49b00;
-    --board-size: min(88vw, 88vh, 600px);
+    --board-size: min(calc(100vw - 210px), calc(100dvh - 70px));
     --cell-size: calc(var(--board-size) / 15);
 }
+
+html { height: 100%; }
 
 body {
     font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
     background: #1a1a2e;
     color: #eee;
-    min-height: 100vh;
+    height: 100dvh;
+    overflow: hidden;
     display: flex;
     justify-content: center;
-    align-items: flex-start;
-    padding: 10px;
+    align-items: center;
+    padding: 6px;
 }
 
 .game-container {
     display: flex;
     flex-direction: column;
     align-items: center;
-    gap: 12px;
+    gap: 4px;
     width: 100%;
-    max-width: 900px;
+    max-height: 100%;
 }
 
 h1 {
-    font-size: 2em;
+    font-size: 1.6em;
     letter-spacing: 0.15em;
     color: #f0e68c;
     text-shadow: 0 2px 8px rgba(0,0,0,0.5);
-    margin-top: 4px;
+    line-height: 1.2;
 }
 
 .status-bar {
     background: rgba(255,255,255,0.08);
     border: 1px solid rgba(255,255,255,0.12);
     border-radius: 8px;
-    padding: 8px 20px;
-    font-size: 0.95em;
+    padding: 4px 16px;
+    font-size: 0.9em;
     text-align: center;
-    min-height: 38px;
+    min-height: 30px;
     display: flex;
     align-items: center;
     justify-content: center;
     width: 100%;
-    max-width: calc(var(--board-size) + 180px);
+    max-width: calc(var(--board-size) + 200px);
     transition: background 0.3s;
 }
 
 .game-area {
     display: flex;
     gap: 16px;
-    align-items: flex-start;
+    align-items: center;
 }
 
 /* ===== BOARD ===== */
@@ -439,24 +442,33 @@ h1 {
 .modal button:hover { background: var(--green-dark); }
 
 /* ===== RESPONSIVE ===== */
-@media (max-width: 750px) {
+@media (max-width: 750px), (max-aspect-ratio: 1/1) {
+    :root {
+        --board-size: min(96vw, calc(100dvh - 140px));
+    }
     .game-area {
         flex-direction: column;
         align-items: center;
+        gap: 6px;
     }
     .side-panel {
         flex-direction: row;
         flex-wrap: wrap;
         justify-content: center;
         min-width: unset;
-        gap: 10px;
+        gap: 8px;
     }
     .player-indicators {
         flex-direction: row;
         flex-wrap: wrap;
         justify-content: center;
+        gap: 4px;
     }
-    h1 { font-size: 1.5em; }
+    .player-indicator { padding: 3px 8px; font-size: 0.8em; }
+    .dice { width: 48px; height: 48px; padding: 8px; }
+    .mute-btn { width: 28px; height: 28px; font-size: 1em; }
+    h1 { font-size: 1.3em; }
+    .status-bar { font-size: 0.82em; min-height: 26px; padding: 3px 12px; }
 }
 </style>
 </head>
@@ -538,7 +550,7 @@ const BASE_POSITIONS = {
 };
 
 // Global indices that are safe (no captures)
-const SAFE_SQUARES = [0, 8, 13, 21, 26, 34, 39, 47];
+const SAFE_SQUARES = [8, 21, 34, 47];
 
 // Start square → player color mapping
 const START_SQUARE_COLOR = { 0: 'red', 13: 'blue', 26: 'green', 39: 'yellow' };
@@ -1138,9 +1150,12 @@ function isInDanger(player, localPos) {
 function makeAIMove(player, validMoves, diceValue) {
     if (validMoves.length === 1) return validMoves[0];
 
-    // Priority 1: Move piece out of base with a 6
-    let move = validMoves.find(m => m.from === -1);
-    if (move) return move;
+    // Priority 1: Move piece out of base with a 6 — but only if start square is clear of own pieces
+    const ownOnStart = gameState.pieces[player].filter(p => p === 0).length;
+    if (ownOnStart === 0) {
+        let move = validMoves.find(m => m.from === -1);
+        if (move) return move;
+    }
 
     // Priority 2: Capture an opponent
     move = validMoves.find(m => wouldCapture(player, m.to));
@@ -1154,8 +1169,18 @@ function makeAIMove(player, validMoves, diceValue) {
     move = validMoves.find(m => isInDanger(player, m.from));
     if (move) return move;
 
-    // Priority 5: Move piece closest to finish (highest position)
-    validMoves.sort((a, b) => b.from - a.from);
+    // Priority 5: Move piece on start square forward (clear the landing zone)
+    move = validMoves.find(m => m.from === 0);
+    if (move) return move;
+
+    // Priority 6: Move piece closest to finish (highest position)
+    const nonBaseMoves = validMoves.filter(m => m.from !== -1);
+    if (nonBaseMoves.length > 0) {
+        nonBaseMoves.sort((a, b) => b.from - a.from);
+        return nonBaseMoves[0];
+    }
+
+    // Fallback: bring a piece out even if start is occupied
     return validMoves[0];
 }
 
