@@ -1,0 +1,80 @@
+This plan is designed for an AI coding assistant (like Claude) to build a fully functional, browser-based Ludo game. It follows the classic rules and visual style from **Yellow Mountain Imports**.
+
+---
+
+### **Project Overview: "Ludo-Browser-Classic"**
+* **Tech Stack:** HTML5, CSS3 (using CSS Grid for the board), and Vanilla JavaScript.
+* **Mode:** 1 Human Player (Red) vs. 3 Computer Opponents (Green, Yellow, Blue).
+* **Visual Style:** Classic wood-textured or vibrant solid-color board inspired by the YM Imports layout.
+
+---
+
+### **Phase 1: Research & Assets**
+1.  **Rule Implementation (from ymimports.com):**
+    * **Start:** Must roll a **6** to move a piece from the base to the start square.
+    * **Extra Turns:** Rolling a **6** grants an extra roll. Three 6s in a row voids the turn.
+    * **Capturing:** Landing on an opponent's piece sends it back to their base.
+    * **Blocking:** If two pieces of the *same* color occupy a square, they form a block. No opponent can pass or land on this square.
+    * **Winning:** All 4 pieces must reach the center triangle via an **exact roll**.
+2.  **Graphic Reference:** * The board is a 15x15 grid. 
+    * [Link to Reference Image](https://www.ymimports.com/pages/how-to-play-ludo) (Classic layout: Red bottom-left, Blue top-left, Green top-right, Yellow bottom-right).
+
+---
+
+### **Phase 2: The Claude Code Plan**
+
+#### **Step 1: Board Architecture (HTML/CSS)**
+Create a 15x15 CSS Grid. 
+* **Bases:** 6x6 blocks in the corners.
+* **Home Columns:** 6-cell strips leading to the center.
+* **Neutral Path:** The remaining white cells.
+* **Tokens:** Use SVG circles or CSS divs with a "pawn" shape. Use `z-index` and `transition` for smooth movement animations.
+
+#### **Step 2: Game State Management (JS)**
+Define a `GameState` object:
+```javascript
+const gameState = {
+    players: ['red', 'green', 'yellow', 'blue'],
+    currentPlayerIndex: 0, // 0 = Human
+    pieces: {
+        red: [0, 0, 0, 0], // Positions: -1 = base, 0-51 = path, 52-56 = home stretch, 57 = finished
+        // ... same for other colors
+    },
+    diceValue: 0,
+    consecutiveSixes: 0,
+    isWaitingForMove: false
+};
+```
+
+#### **Step 3: Core Logic**
+1.  **Dice Controller:** A function to generate 1-6 with a rolling animation. Handle the "three 6s" rule.
+2.  **Path Mapping:** Map the 1D progress of each piece (0-57) to specific 2D coordinates `[row, col]` on the 15x15 grid.
+3.  **Move Validator:** * Check if a move is blocked by a "double piece" (YM Imports rule).
+    * Check if the roll is too high for the home triangle.
+4.  **Capture Logic:** After every move, check if the piece shares a cell with an opponent. If so, reset the opponent to `-1` (base).
+
+#### **Step 4: AI Opponent (The "Logic" for Green, Yellow, Blue)**
+Implement a `makeAIMove()` function with these priorities:
+1.  **Priority 1:** If `diceValue === 6` and a piece is in base, move it out.
+2.  **Priority 2:** If a move results in **capturing** an opponent, take it.
+3.  **Priority 3:** If a piece can enter the **Home Triangle**, move it.
+4.  **Priority 4:** If a piece is in a "danger zone" (an opponent is right behind it), move it.
+5.  **Priority 5:** Move the piece closest to the finish.
+
+#### **Step 5: User Interface & Polish**
+1.  **Dice Interaction:** Clickable dice for the human player.
+2.  **Highlighting:** When the human rolls, highlight only the pieces that have a **valid move**.
+3.  **Status Bar:** A text area saying "Red's Turn", "Blue captured Green!", or "Yellow rolled a 6!".
+4.  **Victory Screen:** A modal showing the rank (1st, 2nd, 3rd) as players finish.
+
+---
+
+### **Prompt for Claude (Copy/Paste this):**
+> "Please build a Ludo game in a single HTML file (with internal CSS/JS). The board should be a 15x15 CSS grid following the Yellow Mountain Imports layout. 
+> 
+> Features:
+> 1. One human player (Red) vs three computer players.
+> 2. Rules: Must roll a 6 to start; 6 gives another turn (max 3); capturing resets pieces; same-color pieces on one square block others.
+> 3. Visuals: Smooth token transitions using CSS `transform`. Use high-contrast colors (Red: #ff4d4d, Green: #2ecc71, Blue: #3498db, Yellow: #f1c40f).
+> 4. AI: The computer should prioritize capturing and moving pieces out of the base.
+> 5. Turn-based flow: Automatic dice rolling for computers with a 1-second delay for realism."
